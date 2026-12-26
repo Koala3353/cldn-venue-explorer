@@ -1,0 +1,206 @@
+<script>
+/*
+ * Plain-words search: turns "GA for 80 sa Biyernes, 4:30 to 6, may mic" into filters.
+ * No AI and no server call. It matches words, fixes small typos, understands common
+ * Tagalog, and lists the words it could not use so nothing is dropped quietly.
+ *
+ * ASK.parse(text, { today, rooms: [names], buildings: [{ k, re }], open, close, defaultDay })
+ */
+window.ASK = (function () {
+  'use strict';
+  var DOW = {
+    0: ['sunday', 'sundays', 'sun', 'linggo'], 1: ['monday', 'mondays', 'mon', 'lunes'], 2: ['tuesday', 'tuesdays', 'tues', 'tue', 'martes'],
+    3: ['wednesday', 'wednesdays', 'weds', 'wed', 'miyerkules', 'miyerkoles', 'myerkules'], 4: ['thursday', 'thursdays', 'thurs', 'thur', 'thu', 'huwebes', 'hwebes'],
+    5: ['friday', 'fridays', 'fri', 'biyernes', 'byernes'], 6: ['saturday', 'saturdays', 'sat', 'sabado']
+  };
+  var MONTHS = [['january', 'jan', 'enero'], ['february', 'feb', 'pebrero'], ['march', 'mar', 'marso'], ['april', 'apr', 'abril'], ['may', 'mayo'], ['june', 'jun', 'hunyo'],
+    ['july', 'jul', 'hulyo'], ['august', 'aug', 'agosto'], ['september', 'sept', 'sep', 'setyembre'], ['october', 'oct', 'oktubre'], ['november', 'nov', 'nobyembre'], ['december', 'dec', 'disyembre']];
+  var NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, hundred: 100,
+    una: 1, dos: 2, tres: 3, kwatro: 4, singko: 5, sais: 6, syete: 7, siyete: 7, otso: 8, nwebe: 9, nuwebe: 9, diyes: 10, onse: 11, dose: 12 };
+  var NEEDS = {
+    ac: ['aircon', 'airconditioned', 'airconditioning', 'ac', 'malamig'],
+    pj: ['projector', 'projectors', 'proyektor', 'lcd', 'screen', 'slides', 'tv'],
+    mi: ['mic', 'mics', 'mike', 'mikropono', 'microphone', 'microphones', 'sound', 'speakers']
+  };
+  var NATURE = [
+    ['Film Viewing', ['film', 'movie', 'pelikula', 'screening']],
+    ['Seminar/ Workshop', ['workshop', 'workshops', 'seminar', 'training']],
+    ['Talk/ Symposium', ['talk', 'forum', 'symposium', 'lecture']],
+    ['Class/ Exam', ['exam', 'exams', 'quiz', 'class', 'klase', 'review']],
+    ['Meeting/ GA', ['ga', 'assembly', 'meeting', 'meetings', 'miting', 'pulong']]
+  ];
+  var PARTS = { morning: [540, 720], umaga: [540, 720], lunch: [720, 780], noon: [720, 780], tanghali: [720, 780], afternoon: [780, 960], hapon: [780, 960],
+    evening: [1080, 1260], gabi: [1080, 1260], night: [1080, 1260], tonight: [1080, 1260], mamaya: null };
+  var WORDS = ('today tomorrow tmr tmrw ngayon ngayong bukas makalawa next this week after whole day hours hour minutes people persons person pax katao tao students ppl attendees members').split(' ');
+  // Small words that carry no filter, in English and Tagalog. They are never reported as skipped.
+  var SMALL = ('a an the is are be and or for with at on in of to from by near i we me us our my you your need needs needed want wants looking look find get book reserve reservation request have has can could would like please pls ' +
+    'free available availability open vacant any some room rooms classroom classrooms venue space place spot somewhere there it that which what where when who around about approx approximately between until till til only just also big enough fits fit seats seat capacity size sized good ' +
+    'may mayroon meron wala walang ang ng mga sa na ko namin natin kami tayo ako kailangan kelangan gusto hanap naghahanap pwede puwede puwedeng pwedeng ba bang po yung yun ung para kung saan alin ano anong nang si ni kay pa nga lang din rin at mula hanggang simula bandang mga siguro libre bakante bakanteng silid kwarto kuwarto lugar event org team new building hall').split(' ');
+
+  function list(o) { return Object.keys(o).reduce(function (all, k) { return all.concat(o[k]); }, []); }
+  var VOCAB = list(DOW).concat([].concat.apply([], MONTHS), list(NEEDS), [].concat.apply([], NATURE.map(function (n) { return n[1]; })), Object.keys(PARTS), WORDS)
+    .filter(function (w) { return w.length >= 4; });
+
+  /** Edit distance where swapping two neighbours counts as one slip ("firday"). */
+  function distance(a, b) {
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) d[i] = [i];
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  function fix(word, extra) {
+    if (word.length < 4 || /\d/.test(word) || SMALL.indexOf(word) !== -1) return word;
+    var words = VOCAB.concat(extra);
+    if (words.indexOf(word) !== -1) return word;
+    var best = '', score = 9;
+    words.forEach(function (w) {
+      if (w[0] !== word[0] || Math.abs(w.length - word.length) > 2) return;
+      var s = distance(word, w);
+      if (s < score) { score = s; best = w; }
+    });
+    return score <= (word.length >= 7 ? 2 : 1) ? best : word;
+  }
+
+  function parts(s) { var p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function add(s, n) { var d = parts(s); d.setDate(d.getDate() + n); return iso(d); }
+  function squash(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function either(words) { return '(?:' + words.join('|') + ')'; }
+
+  function parse(text, o) {
+    var out = { rooms: [], buildings: [], skipped: [], fixed: [] }, m;
+    var t = ' ' + String(text || '').toLowerCase().replace(/[\u2012-\u2015]/g, '-').replace(/[\u2018\u2019']/g, '').replace(/air[ -]con\w*/g, 'aircon') + ' ';
+    function take(re, fn) { var hit = re.exec(t); if (!hit) return null; if (fn && fn(hit) === false) return null; t = t.replace(hit[0], ' '); return hit; }
+
+    // Rooms by code ("ctc 102", "SECA 210") come first, so their numbers are not read as people.
+    var byKey = {};
+    o.rooms.forEach(function (r) { byKey[squash(r)] = r; });
+    t = t.replace(/\b(sec ?-?[abc]|ctc|som|bel|fa|b|g|f|k)[ -]?(\d{3})([a-z])?\b/g, function (all, code, number, letter) {
+      var name = byKey[squash(code + number + (letter || ''))];
+      if (name) { if (out.rooms.indexOf(name) === -1) out.rooms.push(name); }
+      else out.unknownRoom = (code + ' ' + number + (letter || '')).toUpperCase();
+      return ' ';
+    });
+
+    t = t.replace(/[,;!?()"]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ');
+    // Rooms with a proper name: the whole name, or a word only that room has.
+    var named = o.rooms.filter(function (r) { return !/\d{3}/.test(r); });
+    var generic = /^(hall|foyer|field|room|garden|side|court|covered|college|music|small|student|center|conference|extension|consultation|auditorium|promenade|dela|costa|building)$/;
+    var owners = {};
+    named.forEach(function (r) { r.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).forEach(function (w) { if (w.length >= 4 && !generic.test(w)) (owners[w] = owners[w] || []).push(r); }); });
+    named.slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (r) {
+      var n = r.toLowerCase();
+      if (t.indexOf(' ' + n + ' ') !== -1) { out.rooms.push(r); t = t.replace(' ' + n + ' ', ' '); }
+    });
+    var single = Object.keys(owners).filter(function (w) { return owners[w].length === 1 && !o.buildings.some(function (b) { return b.re.test(w); }); });
+
+    var words = o.buildings.reduce(function (all, b) { return all.concat(b.words || []); }, []).concat(single);
+    t = ' ' + t.trim().split(' ').map(function (w) {
+      var f = fix(w, words);
+      if (f !== w) out.fixed.push([w, f]);
+      return f;
+    }).join(' ') + ' ';
+    single.forEach(function (w) { take(new RegExp(' ' + w + '(?= )'), function () { if (out.rooms.indexOf(owners[w][0]) === -1) out.rooms.push(owners[w][0]); }); });
+
+    // Day
+    var month = MONTHS.map(function (names, i) { return names.map(function (n) { return [n, i]; }); }).reduce(function (a, b) { return a.concat(b); }, []);
+    var monthRe = either(month.map(function (x) { return x[0]; }).sort(function (a, b) { return b.length - a.length; }));
+    function onDate(mo, date) {
+      var now = parts(o.today), y = now.getFullYear(), d = new Date(y, mo, date);
+      if (d.getMonth() !== mo) return false;
+      if (iso(d) < o.today) d = new Date(y + 1, mo, date);
+      out.day = iso(d);
+    }
+    function monthOf(w) { return month.filter(function (x) { return x[0] === w; })[0][1]; }
+    take(new RegExp(' (' + monthRe + ') (\\d{1,2})(?:st|nd|rd|th)?(?= )'), function (h) { return onDate(monthOf(h[1]), +h[2]); }) ||
+    take(new RegExp(' (\\d{1,2})(?:st|nd|rd|th)?(?: of| ng)? (' + monthRe + ')(?= )'), function (h) { return onDate(monthOf(h[2]), +h[1]); }) ||
+    take(/ (\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?(?= )/, function (h) { return +h[1] >= 1 && +h[1] <= 12 ? onDate(+h[1] - 1, +h[2]) : false; }) ||
+    take(/ (?:day after tomorrow|(?:sa )?makalawa)(?= )/, function () { out.day = add(o.today, 2); }) ||
+    take(/ (?:today|ngayon|ngayong)(?= )/, function () { out.day = o.today; }) ||
+    take(/ (?:tomorrow|tmr|tmrw|bukas)(?= )/, function () { out.day = add(o.today, 1); });
+    if (!out.day) {
+      take(new RegExp(' (?:(next|this|susunod na) )?(' + either(list(DOW).sort(function (a, b) { return b.length - a.length; })) + ')(?= )(?: (next week))?'), function (h) {
+        var dow = +Object.keys(DOW).filter(function (k) { return DOW[k].indexOf(h[2]) !== -1; })[0];
+        var ahead = (dow - parts(o.today).getDay() + 7) % 7;
+        if (h[1] === 'this') { out.day = add(o.today, ahead); return; }
+        ahead = ahead || 7;
+        if (h[1] || h[3]) {
+          // "Next Friday" is the Friday of next week.
+          var toMonday = (8 - parts(o.today).getDay()) % 7 || 7;
+          out.day = add(o.today, toMonday + (dow + 6) % 7);
+          return;
+        }
+        out.day = add(o.today, ahead);
+        if (o.soonest && out.day < o.soonest) { out.day = add(out.day, 7); out.pushed = true; }
+      }) || take(/ (?:next week|susunod na linggo)(?= )/, function () { out.day = add(o.today, (8 - parts(o.today).getDay()) % 7 || 7); });
+    }
+    if (/ (?:tonight|mamaya|mamayang)(?= )/.test(t) && !out.day) out.day = o.today;
+
+    // Time
+    t = t.replace(/ alas[ -]?/g, ' at ').replace(/ (\d{1,2})(?::(\d\d))? ?([ap])\.?m\.?(?= |-)/g, function (all, h, mm, ap) { return ' ' + h + (mm ? ':' + mm : '') + ap + 'm'; })
+      .replace(/ (?:at|to|until|til|till|hanggang|mula|from) (\w+)(?= )/g, function (all, w) { return NUMBERS[w] ? all.replace(w, NUMBERS[w]) : all; });
+    function minutes(h, mm, ap, after) {
+      h = +h;
+      if (h > 23) return null;
+      if (ap === 'pm' && h < 12) h += 12;
+      if (ap === 'am' && h === 12) h = 0;
+      if (!ap && h < 7) h += 12;                       // nobody books 4 AM
+      var v = h * 60 + (+mm || 0);
+      return after != null && v <= after && v + 720 <= 1440 ? v + 720 : v;
+    }
+    var part = '(\\d{1,2})(?::(\\d\\d))?(am|pm)?';
+    var length = null;
+    take(/ (?:for )?(\d(?:\.5)?|one|two|three|four|five|six) ?(?:hours?|hrs?|oras)(?= )/, function (h) { length = (NUMBERS[h[1]] || +h[1]) * 60; });
+    take(/ (?:whole day|all day|buong araw|maghapon)(?= )/, function () { out.a = 480; out.b = 1020; }) ||
+    take(new RegExp(' (?:from |mula |at |ng )?' + part + ' ?(?:-|to|until|til|till|hanggang) ?' + part + '(?= )'), function (h) {
+      var ap = h[3] || (h[6] === 'pm' && +h[1] <= +h[4] && +h[1] < 12 && +h[4] !== 12 ? 'pm' : '');
+      var a = minutes(h[1], h[2], ap), b = minutes(h[4], h[5], h[6], a);
+      if (a === null || b === null || b <= a) return false;
+      out.a = a; out.b = b;
+    }) ||
+    take(new RegExp(' (?:(?:at|from|mula|ng|bandang|around) )?(\\d{1,2})(?::(\\d\\d)(am|pm)?|(am|pm))(?= )'), function (h) { return start(minutes(h[1], h[2], h[3] || h[4])); }) ||
+    take(/ (?:at|from|mula|bandang|by) (\d{1,2})(?= )/, function (h) { return +h[1] > 12 ? false : start(minutes(h[1])); }) ||
+    take(/ (?:after class|pagkatapos ng klase)(?= )/, function () { out.a = 990; out.b = 1080; }) ||
+    take(new RegExp(' (?:mamayang )?(' + Object.keys(PARTS).filter(function (k) { return PARTS[k]; }).join('|') + ')(?= )'), function (h) { out.a = PARTS[h[1]][0]; out.b = PARTS[h[1]][1]; if (length) out.b = out.a + length; });
+    function start(a) { if (a === null) return false; out.a = a; out.b = a + (length || 120); }
+    if (length && out.a == null) out.length = length;
+    // A part of the day next to a clock time only repeats it: "4 ng hapon".
+    if (out.a != null) {
+      if (/ (?:gabi|evening|night|hapon|afternoon)(?= )/.test(t) && out.a < 720 && out.a >= 420 && out.a !== 480) { out.a += 720; out.b += 720; }
+      t = t.replace(/ (?:morning|umaga|hapon|afternoon|gabi|evening|night|tonight|mamaya|mamayang|tanghali)(?= )/g, ' ');
+      out.a = Math.max(o.open, Math.min(o.close - 30, Math.floor(out.a / 30) * 30));
+      out.b = Math.max(out.a + 30, Math.min(o.close, Math.ceil(out.b / 30) * 30));
+    }
+
+    // Needs, kind of event, buildings
+    Object.keys(NEEDS).forEach(function (k) {
+      t = t.replace(new RegExp(' ' + either(NEEDS[k]) + '(?= )', 'g'), function () { out[k] = true; return ' '; });
+    });
+    NATURE.forEach(function (n) {
+      t = t.replace(new RegExp(' ' + either(n[1]) + '(?= )', 'g'), function () { if (!out.nature) out.nature = n[0]; return ' '; });
+    });
+    o.buildings.forEach(function (b) {
+      var g = new RegExp(b.re.source, 'g');
+      if (b.re.test(t)) { if (out.buildings.indexOf(b.k) === -1) out.buildings.push(b.k); t = t.replace(g, ' '); }
+    });
+
+    // People: a number with a people word, otherwise the first number left.
+    var crowd = 'people|persons|person|pax|katao|tao|students|ppl|attendees|members|seats|seater';
+    take(new RegExp(' (?:mga )?(\\d{1,4})\\+? ?(?:na )?(?:' + crowd + ')(?= )'), function (h) { out.n = +h[1]; }) ||
+    take(/ (?:for|mga|para sa) (\d{1,4})\+?(?= )/, function (h) { out.n = +h[1]; }) ||
+    take(/ (\d{1,4})\+?(?= )/, function (h) { out.n = +h[1]; });
+    if (!out.n) delete out.n;
+
+    out.skipped = t.trim().split(' ').filter(function (w) {
+      return w && /[a-z0-9]/.test(w) && SMALL.indexOf(w) === -1 && WORDS.indexOf(w) === -1 && w !== '-' &&
+        !out.rooms.some(function (r) { return r.toLowerCase().indexOf(w) !== -1; });
+    }).slice(0, 6);
+    return out;
+  }
+  return { parse: parse };
+})();
+</script>

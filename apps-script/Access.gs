@@ -637,7 +637,7 @@ const ISSUES = Object.freeze({
     idea: 'Idea or request',
     other: 'Something else',
   }),
-  pages: Object.freeze({ '': 'Home', find: 'Find a slot', schedule: 'Schedule', venues: 'Venues', book: 'Book', access: 'Plan', report: 'Report' }),
+  pages: Object.freeze({ home: 'Home', rooms: 'Find a room', book: 'Book', requests: 'Requests', plan: 'Plan' }),
   maxPerUserPerDay: 5,
   maxPerDayGlobal: 80,
   sheetName: 'Issues',
@@ -653,7 +653,7 @@ function submitIssue_(account, form) {
   const message = clean(form.message, 2000);
   if (message.length < 10) throw new Error('Tell us a little more, at least a sentence.');
   const withDetails = String(form.details) === 'on' || form.details === true;
-  const page = Object.prototype.hasOwnProperty.call(ISSUES.pages, form.page) ? form.page : '';
+  const page = Object.prototype.hasOwnProperty.call(ISSUES.pages, form.page) ? form.page : 'home';
 
   const properties = PropertiesService.getScriptProperties();
   const userKey = 'iss:' + todayText_() + ':' + userHash_(account.email);

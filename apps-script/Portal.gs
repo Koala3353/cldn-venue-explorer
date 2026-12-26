@@ -14,7 +14,8 @@ const PORTAL = Object.freeze({
   maximumDays: 14,
   descriptionLimit: 280,
   // Lookups the page may ask doGet to run during a reload.
-  reloadable: Object.freeze(['apiAvailability', 'apiReservations', 'apiVenueDay', 'apiFreeNow', 'apiAccount', 'apiFormStatus']),
+  reloadable: Object.freeze(['apiAvailability', 'apiReservations', 'apiVenueDay', 'apiFreeNow', 'apiAccount', 'apiFormStatus',
+    'apiBoard', 'apiMine', 'apiPopularTimes', 'apiStats']),
 });
 
 
@@ -74,7 +75,7 @@ function doPost(e) {
     }
   }
   const boot = portalBoot_();
-  boot.view = action === 'reportIssue' ? 'report' : 'access';
+  boot.view = action === 'reportIssue' ? 'report' : 'plan';
   boot.flash = flash;
   return renderPortal_(boot);
 }
@@ -119,12 +120,15 @@ function portalBoot_() {
       Number(Utilities.formatDate(new Date(), timeZone, 'm')),
     execUrl: ScriptApp.getService().getUrl() || '',
     account: accountSummary_(account),
+    owner: isOwnerAccount_(account),
     formToken: account.plan === 'none' ? '' : formToken_(account.email, 0),
     userEmail: account.email,
     profiles: account.plan === 'pro' ? loadProfiles_() : { lastUsedId: '', profiles: [], deleted: [] },
     // Form entry IDs and the form address stay on the server; links are built there.
     form: requestFormSchema_(false),
     issues: { kinds: ISSUES.kinds, pages: ISSUES.pages },
+    board: boardBoot_(account, settings),
+    templates: account.plan === 'pro' ? loadTemplates_(account) : [],
     links: {
       availability: 'https://sites.google.com/ateneo.edu/lsreservations/he-venues/venue-availability',
       forms: 'https://sites.google.com/ateneo.edu/lsreservations/he-venues/forms',
@@ -303,7 +307,7 @@ function venueSchedule_(query) {
   const venue = getVenueRows_(ss).find(function (row) {
     return normalizedKey_(row.venueName) === normalizedKey_(query.venue);
   });
-  if (!venue) throw new Error('That venue is not in the registry.');
+  if (!venue) throw new Error('I couldn\'t find that room on the list. Pick it again.');
   const usage = consume_(account, 'schedule');
 
   const days = splitEventsByDay_(cachedEvents_(venue.calendarId, range), range.start, range.endExclusive);

@@ -141,12 +141,16 @@ window.RF = (function () {
     }
     return { open: false, text: '' };
   }
-  /** Working days (Mon to Fri) after today, up to and including the event date. */
+  function isHoliday(d) {
+    var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return Boolean(S.intake && S.intake.holidays && S.intake.holidays[iso]);
+  }
+  /** Working days (Mon to Fri, no holidays) after today, up to and including the event date. */
   function workingDaysUntil(todayIso, dateIso) {
     if (!dateIso || dateIso <= todayIso) return 0;
     var a = todayIso.split('-').map(Number), b = dateIso.split('-').map(Number);
     var d = new Date(a[0], a[1] - 1, a[2]), end = new Date(b[0], b[1] - 1, b[2]), count = 0;
-    while (d < end && count < 30) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) count++; }
+    while (d < end && count < 30) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6 && !isHoliday(d)) count++; }
     return count;
   }
   function leadWarning(dateIso) {

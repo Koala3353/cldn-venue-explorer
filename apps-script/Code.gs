@@ -75,6 +75,7 @@ function onOpen() {
       .addItem('Send keys when I pick Approve in the access sheet', 'enableApproveInSheet')
       .addItem('Revoke a person\'s access…', 'revokeAccess')
       .addSeparator()
+      .addItem('Turn fast rooms and emails on or off', 'togglePortalTimer')
       .addItem('Email me sample emails', 'sendEmailPreviews')
       .addSeparator()
       .addItem('Turn daily activity email on or off', 'toggleActivityReport')
@@ -1041,7 +1042,8 @@ function requestFormSchema_(includeEntries) {
     noEquipment: REQUEST_FORM.noEquipment,
     requesterDefaults: REQUEST_FORM.requesterDefaults,
     eventDefaults: REQUEST_FORM.eventDefaults,
-    intake: REQUEST_FORM.intake,
+    // Holidays don't count toward CFMO's working days.
+    intake: Object.assign({}, REQUEST_FORM.intake, { holidays: ownerLists_().holidays }),
     rules: REQUEST_RULES,
   };
   if (includeEntries) schema.entries = REQUEST_FORM.entries;

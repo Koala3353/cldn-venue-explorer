@@ -18,7 +18,8 @@ const ACTIVITY = Object.freeze({
   keepDays: 90,
   lastReportProperty: 'ACTIVITY_LAST_REPORT',
   clientErrorsPerDay: 20,
-  kinds: Object.freeze({ search: 'Slot search', schedule: 'Venue schedule', check: 'Calendar check', link: 'Form autofill', error: 'Page error' }),
+  kinds: Object.freeze({ search: 'Slot search', schedule: 'Venue schedule', check: 'Calendar check', link: 'Form autofill', error: 'Page error',
+    view: 'Room opened', start: 'Booking started', copy: 'Answers copied', sent: 'CFMO form opened', reply: 'CFMO reply' }),
 });
 
 
@@ -138,7 +139,7 @@ function refusalText_(message) {
 
 function isOutsideCeladon_(organization, title) {
   const text = (String(organization || '') + ' ' + String(title || '')).toLowerCase();
-  return !ACTIVITY.homeOrgs.some(function (word) { return text.indexOf(word) !== -1; });
+  return !ownerLists_().orgs.some(function (word) { return text.indexOf(word) !== -1; });
 }
 
 function dateSpan_(start, end) {
@@ -165,11 +166,18 @@ function sendDailyActivityReport() {
   const fresh = rows.filter(function (r) { return r[0] instanceof Date && r[0].getTime() > since && r[0].getTime() <= now; });
   properties.setProperty(ACTIVITY.lastReportProperty, String(now));
   pruneActivity_(sheet, rows);
+  try { pruneBoardRows_(); } catch (error) { console.error('Old rows could not be cleared: ' + error.message); }
   if (!fresh.length) return;
 
   const notify = properties.getProperty(ACCESS.properties.notify) || ACCESS.defaultNotifyEmail;
-  const mail = emailActivityReport_(fresh, new Date(since), new Date(now));
+  const mail = emailActivityReport_(fresh, new Date(now), rows, reportLinks_());
   sendDesignedEmail_({ to: notify, subject: mail.subject, html: mail.html, text: mail.text });
+}
+
+/** Where the buttons in the daily email go. */
+function reportLinks_() {
+  const portal = ScriptApp.getService().getUrl();
+  return { stats: portal ? portal + '?view=stats' : '', log: accessTabUrl_(activitySheet_()), lists: accessTabUrl_(listsSheet_()) };
 }
 
 function pruneActivity_(sheet, rows) {
@@ -204,7 +212,7 @@ function sendActivityReportNow() {
   const fresh = rows.filter(function (r) { return r[0] instanceof Date && r[0].getTime() > since; });
   if (!fresh.length) { SpreadsheetApp.getUi().alert('No portal activity in the last 24 hours.'); return; }
   const notify = PropertiesService.getScriptProperties().getProperty(ACCESS.properties.notify) || ACCESS.defaultNotifyEmail;
-  const mail = emailActivityReport_(fresh, new Date(since), new Date());
+  const mail = emailActivityReport_(fresh, new Date(), rows, reportLinks_());
   sendDesignedEmail_({ to: notify, subject: mail.subject, html: mail.html, text: mail.text });
   SpreadsheetApp.getActiveSpreadsheet().toast('Sent to ' + notify + '.', 'Activity report', 5);
 }

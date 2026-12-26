@@ -4,17 +4,17 @@
 
 **Every free room in Ateneo HE, on one page.**
 
-A Google Apps Script web app that reads the CFMO venue calendars for all 152 HE venues, finds the free slots, and fills in the CFMO reservation form for you.
+A Google Apps Script web app that reads the CFMO calendars for all 152 HE venues, shows what's free, and fills in the CFMO reservation form for you.
 
 [**Open the portal →**](https://script.google.com/a/macros/student.ateneo.edu/s/AKfycbw_zN1l9PCFGz35TdrD-ClBp77L8Csi8Sd7rPUljYO7Z3L7uvLhKkhGQb2rvokNbfYB/exec)
 
-<sub>Needs an @student.ateneo.edu or @ateneo.edu Google account.</sub>
+<sub>Needs an @student.ateneo.edu Google account to book. Anyone can see what's free right now.</sub>
 
 <br>
 
-<img src="docs/screenshots/home.png" alt="Venue Explorer home page with the Free right now panel" width="900">
+<img src="docs/screenshots/home.png" alt="Home page with a plain-words search bar and a Free right now board" width="900">
 
-<img src="docs/screenshots/features.png" alt="Home page feature showcase with an animated free-slot scene" width="900">
+<sub>Screenshots use sample bookings and made-up people.</sub>
 
 </div>
 
@@ -22,72 +22,102 @@ A Google Apps Script web app that reads the CFMO venue calendars for all 152 HE 
 
 ## What it does
 
-Booking a room used to mean opening CFMO calendars one at a time, writing down the gaps, then typing the same org details into the request form again. Venue Explorer does that in one place.
+Booking a room used to mean opening CFMO calendars one at a time, writing down the gaps, then typing the same org details into the request form again. This does it in three steps: say what you need, pick a room, and send the form when it opens.
 
-| | |
-|---|---|
-| **Find a slot** | Search every room at once for a date range. Filter by type, building, headcount, aircon and equipment, or look for a specific time window, like "free from 1 to 3 PM". |
-| **Schedule** | One room's bookings across several days, with the free time between them. Events that run past midnight or last several hours are split cleanly per day. |
-| **Venues** | All 152 rooms with capacity, aircon and AV equipment where CFMO has it on file. |
-| **Book** | Every question on the CFMO request form, checked against CFMO's rules before you open it, then sent as a prefilled link. Saved org profiles mean you only type your details once. |
-| **Saved requests** | Pro users can save a filled form link in their browser, prepare it the day before, and open it the moment the CFMO form starts taking requests. The home page reminds them when one is due today or tomorrow. |
-| **Form status** | Warns you when the CFMO form is outside intake hours, has hit its 60-a-day limit, or is closed, so you don't fill it in for nothing. |
-| **Daily activity report** | Every search, schedule, calendar check, form autofill and error is logged to an Activity tab. At 9 PM the owner gets one email covering the day, with autofills for orgs outside Celadon flagged. Days with no activity send nothing. |
-| **Report an issue** | Sends a bug report or idea to the maintainer by email and logs it in the backend sheet. |
+### Find a room
+
+<img src="docs/screenshots/rooms.png" alt="Search results with a best match card, filters and a campus map" width="900">
+
+- **Search in plain words.** "GA for 80, Friday 4:30 to 6, with a mic" sets the day, time, headcount and equipment. It understands room names, some Taglish and common typos, and lists the words it skipped. It's pattern matching, not AI.
+- **Best match first.** One large card for the best fit, then slimmer rows for the rest. Starred rooms stay on top.
+- **Campus map.** Buildings get bluer as more rooms are free. Tap one to filter the list.
+- **Room details.** The room's week, its popular times over the last eight weeks, and who booked it.
+- **Honest about gaps.** A day with far fewer bookings than usual gets a "classes may not be posted yet" note, and holidays don't count toward CFMO's 3 working days.
+
+### Book it
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/find.png" alt="Find a free slot results"></td>
-<td width="50%"><img src="docs/screenshots/book.png" alt="Book a room form"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/venues.png" alt="Venues list"></td>
-<td width="50%"><img src="docs/screenshots/home-dark.png" alt="Home page in dark mode"></td>
+<td width="50%"><img src="docs/screenshots/book.png" alt="Three-step booking form with a ticket that fills in beside it"></td>
+<td width="50%"><img src="docs/screenshots/requests.png" alt="Saved requests shown as tickets stamped Sent and Approved"></td>
 </tr>
 </table>
 
-It works on phones, has a dark mode, and comes with Agi, a small pet bird that gives tips for whatever page you're on, chats, naps, and does stunts on its own: hops, flights, falls, backflips, moonwalks and more.
+- **Three steps.** The same questions as the CFMO form, with a ticket that fills in as you type.
+- **Weekly repeats, backup rooms and templates** for events that happen often.
+- **Requests as tickets.** The room is checked again before the form opens, and your backup is offered if it was just taken.
+- **Emails that help.** A reminder 20 minutes before the form opens, a note when a watched room frees up, and one "Did CFMO reply?" a few days after sending.
 
+You still press Submit on the CFMO form yourself.
+
+### On a phone
+
+<p align="center">
+<img src="docs/screenshots/phone-guide.png" alt="Agi's first-visit guide on a phone" width="250">
+<img src="docs/screenshots/phone-rooms.png" alt="Room list on a phone" width="250">
+<img src="docs/screenshots/phone-map.png" alt="Campus map on a phone" width="250">
+</p>
+
+The bird is Agi, a Blue Eagle with a student ID. He explains the site on your first visit, gives tips for the page you're on, and falls asleep when the CFMO form is closed.
 
 ## Plans
 
-Everyone with a school account gets Free. Pro is unlocked with a one-person access key that the maintainer approves.
+Everyone with a student account gets Free. Pro is unlocked with a one-person access key that the maintainer approves.
 
 | | Free | Pro |
 |---|---|---|
-| Days per search | 1 | 14 |
-| Slot searches per day | 10 | 300 |
-| Schedules per day | 15 | 300 |
-| Prefilled CFMO links | – | 150 / day |
-| Saved org profiles | – | ✓ |
+| New days you can open per day | 10 | 300 |
+| Days loaded at once | 1 | 14 |
+| Booking-name lookups per day | 15 | 300 |
+| Room checks per day | 20 | 600 |
+| Booked rooms you can watch | 2 | 10 |
+| CFMO form filled in | No | 150 per day |
+| Reminders, repeats, backups, templates | No | Yes |
 
-Students request a key from the **Plan** page. The request lands in the backend sheet and the owner gets an email. Picking *Approve* in that row emails the student their key straight away, and the row changes to *Sent*. Keys are stored hashed and are tied to the account that redeems them.
+Filtering a day you already opened doesn't use anything up.
 
-## Emails
+Students ask for a key from the **Plan** page. The request lands in the access sheet and the owner gets an email. Picking *Approve* in that row emails the key right away. Keys are stored hashed and work for the one account that redeems them.
 
-Every email is table-based HTML with inline styles, so it looks the same in Gmail, Apple Mail and Outlook. Gmail strips SVG and embedded images, so the logo is drawn with table cells. Each email also has a plain-text version.
+## For the owner
 
-Five emails in total: Pro request (to the owner), request received (to the student), Pro key, issue report, and the reporter's copy.
+<table>
+<tr>
+<td width="58%"><img src="docs/screenshots/stats.png" alt="Site stats page with daily users, top rooms and how far people get"></td>
+<td width="42%"><img src="docs/screenshots/daily-email.png" alt="Daily report email that starts with what needs checking"></td>
+</tr>
+</table>
+
+- **Site stats:** daily users, top rooms, busiest hours, where people stop, searches that found nothing, and CFMO approvals by room.
+- **Daily email:** around 9 PM on days with activity. Forms filled in for other orgs and errors come first, then the day's totals next to a usual day.
+- **Lists tab:** the holidays, and the names that count as Celadon.
+
+### What gets logged
+
+For signed-in people: their email, the rooms and times they look up, bookings they start, forms they fill in, what they say CFMO answered, and errors. The activity log is cleared after 90 days. The site says this in its footer.
 
 ## How it's built
 
-There's no server or build step. Everything runs inside a container-bound Apps Script project attached to the *CLDN HE Venue Explorer* Google Sheet.
+There's no server or build step. Everything runs in an Apps Script project attached to a Google Sheet.
 
 ```
 apps-script/
-├── Code.gs            Sheet menu, calendar reads, free-slot maths, CFMO form schema and checks
-├── Portal.gs          Web app: doGet / doPost, the api* functions the page calls
-├── Access.gs          Plans, daily limits, access keys, key requests, issue reports
-├── Activity.gs        Logs every lookup, autofill and error; sends the owner's daily report
-├── Emails.gs          HTML email layout and every email the project sends
-├── Setup.gs           buildWorkbook(): builds and styles every sheet tab
+├── Code.gs            Sheet menu, calendar reads, CFMO form schema and checks
+├── Board.gs           Bookings loaded ahead, rechecks, reminders, watches, popular times, the 10-minute timer
+├── Insights.gs        Holidays, unusually empty days, follow-ups, the owner's stats
+├── Portal.gs          Web app: doGet / doPost and the api* functions the page calls
+├── Access.gs          Plans, daily limits, access keys, issue reports
+├── Activity.gs        The activity log and when the daily report is sent
+├── Emails.gs          Every email design
+├── Setup.gs           buildWorkbook(): builds and styles the sheet
 ├── PortalPage.html    Page shell
-├── PortalApp.html     Client app (routing, pages, loaders)
-├── PortalStyles.html  Theme, tokens, dark mode, responsive rules
-├── PortalMascot.html  The pet
+├── PortalApp.html     Client app
+├── PortalSearch.html  Plain-words search
+├── PortalMap.html     Campus map shapes, generated by tools/build-map.js
+├── PortalMascot.html  Agi and what he says
+├── PortalStyles.html  All the styles
 ├── RequestShared.html Form rules shared by the portal and the sheet dialog
 ├── RequestDialog.html "New venue request" dialog inside the sheet
-└── appsscript.json    Manifest (V8, Asia/Manila, Calendar advanced service)
+└── appsscript.json    Manifest
 ```
 
 A few details that took a while to get right:
@@ -95,7 +125,8 @@ A few details that took a while to get right:
 - **Several Google accounts signed in.** `google.script.run` can fail when a browser has more than one account signed in. Form submissions use real page POSTs with a short-lived signed token, and lookups fall back to a full-page reload when the live call fails.
 - **Calendar edge cases.** Events are clipped per day, deduplicated, and dropped if they're cancelled, zero-length or marked free, so a three-hour event shows once rather than three times.
 - **Prefilled Google Forms.** Choices with an "Other" option use `__other_option__`, dates are split into year, month and day fields, and the Conforme question is left for the student to answer. If the form shows old answers, the student has a saved draft. Clearing it fixes that.
-- **Caching.** Calendar reads are cached per venue and day so a 14-day search across 152 rooms stays under Apps Script's time limits.
+- **Speed.** A timer reads all 152 calendars every 10 minutes and keeps the next 14 days ready, so filtering happens in the browser. A room is always read live again before a form is opened.
+- **Emails.** Table-based HTML with inline styles, because Gmail strips SVG and embedded images. Each one has a plain-text version.
 
 ## Setting it up yourself
 
@@ -105,6 +136,7 @@ A few details that took a while to get right:
 4. Back in the sheet, use **HE Venue Explorer › Refresh venue registry** to pull the venue calendars.
 5. For the portal and Pro keys, run **HE Venue Explorer › Access keys (owner) › Set up access backend**.
 6. **Deploy › New deployment › Web app**. Set *Execute as* to **Me** and *Who has access* to your domain.
+7. Run **Turn fast rooms and emails on or off** in the same menu to start the 10-minute timer. Without it, the site is slower and sends no reminders.
 
 Owner tools live under **HE Venue Explorer › Access keys (owner)**: generate keys, send keys to approved requests, revoke access, and **Email me sample emails** to preview every email design.
 
@@ -112,4 +144,4 @@ Owner tools live under **HE Venue Explorer › Access keys (owner)**: generate k
 
 Made by **Keene Brigado**. Special thanks to **David Yu**.
 
-Venue data comes from the public CFMO venue calendars. This is a student-made tool and isn't affiliated with or endorsed by CFMO or the Ateneo de Manila University.
+Venue data comes from the public CFMO venue calendars. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). This is a student-made tool and isn't affiliated with or endorsed by CFMO or the Ateneo de Manila University.
